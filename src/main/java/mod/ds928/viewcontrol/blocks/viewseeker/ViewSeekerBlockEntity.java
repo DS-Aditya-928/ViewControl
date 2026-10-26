@@ -3,6 +3,7 @@ package mod.ds928.viewcontrol.blocks.viewseeker;
 import com.google.common.collect.ImmutableList;
 import com.simibubi.create.Create;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
@@ -26,6 +27,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Rotations;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -33,6 +35,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -105,31 +108,35 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
 
         if(boundPlayer != null)
         {
+            Vec2 viewAngle = new Vec2(this.boundPlayer.getXRot(), this.boundPlayer.getYRot());
+
+            Entity ridingEntity = boundPlayer.getVehicle();
+
+            if(ridingEntity != null)
+            {
+
+                SubLevelAccess baseLevel = Sable.HELPER.getContaining(ridingEntity);
+                if(baseLevel != null)
+                {
+                    Pose3dc base = baseLevel.logicalPose();
+                    Vector3d oAngles = new Vector3d();
+                    oAngles = base.orientation().getEulerAnglesXYZ(oAngles);
+
+                    Vec2 baseVec2 = new Vec2((float) Math.toDegrees(oAngles.x) * -1, (float) Math.toDegrees(oAngles.y) * -1);
+
+                    viewAngle = viewAngle.add(baseVec2);
+
+                    float normalizedPitch = Mth.wrapDegrees(viewAngle.x);
+                    float normalizedYaw = Mth.wrapDegrees(viewAngle.y);
+                    viewAngle = new Vec2(normalizedPitch, normalizedYaw);
+                }
+            }
+
             counter++;
             if(counter%20 == 0)
             {
                 counter = 0;
-                Vec2 viewAngle = new Vec2(this.boundPlayer.getViewXRot(0), this.boundPlayer.getViewYRot(0));
 
-                Entity ridingEntity = boundPlayer.getVehicle();
-
-                if(ridingEntity != null)
-                {
-                    SubLevelAccess baseLevel = Sable.HELPER.getContaining(ridingEntity);
-                    if(baseLevel != null)
-                    {
-                        Pose3dc base = baseLevel.logicalPose();
-                        Vector3d oAngles = new Vector3d();
-                        oAngles = base.orientation().getEulerAnglesXYZ(oAngles);
-
-                        Vec2 baseVec2 = new Vec2((float) Math.toDegrees(oAngles.x) * -1, (float) Math.toDegrees(oAngles.y) * -1);
-                        viewAngle = viewAngle.add(baseVec2);
-
-                        float normalizedPitch = Mth.wrapDegrees(viewAngle.x);
-                        float normalizedYaw = Mth.wrapDegrees(viewAngle.y);
-                        viewAngle = new Vec2(normalizedPitch, normalizedYaw);
-                    }
-                }
 
                 ViewControl.LOGGER.info("{} {}", viewAngle.x, viewAngle.y);
             }
