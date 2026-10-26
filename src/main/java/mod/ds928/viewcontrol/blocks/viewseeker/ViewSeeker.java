@@ -1,4 +1,4 @@
-package mod.ds928.viewcontrol.blocks;
+package mod.ds928.viewcontrol.blocks.viewseeker;
 
 import mod.ds928.viewcontrol.ViewControl;
 import net.minecraft.world.item.BlockItem;
@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;

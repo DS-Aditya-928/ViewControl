@@ -28,6 +28,7 @@ sourceSets.main.resources {
 
 repositories {
     mavenCentral()
+    maven { url = "https://maven.amadornes.com/" }
     maven { url = "https://mvn.devos.one/snapshots" }
 
     maven {
@@ -160,6 +161,7 @@ configurations.configureEach {
 
 
 dependencies {
+    implementation ("com.tterrag.registrate:Registrate:MC1.21-1.3.0+67")
     implementation ("dev.simulated_team.simulated:simulated-neoforge-1.21.1:1.3.2")
     implementation ("dev.eriksonn.aeronautics:aeronautics-neoforge-1.21.1:1.3.2")
     implementation ("dev.ryanhcode.offroad:offroad-neoforge-1.21.1:1.3.2")

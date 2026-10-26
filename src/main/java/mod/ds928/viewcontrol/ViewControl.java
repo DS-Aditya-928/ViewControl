@@ -1,22 +1,23 @@
 package mod.ds928.viewcontrol;
 
-import mod.ds928.viewcontrol.blocks.ViewSeeker;
+import com.simibubi.create.foundation.data.CreateRegistrate;
+import com.simibubi.create.foundation.item.ItemDescription;
+import com.simibubi.create.foundation.item.KineticStats;
+import com.simibubi.create.foundation.item.TooltipModifier;
+import mod.ds928.viewcontrol.blocks.viewseeker.ViewSeeker;
+import mod.ds928.viewcontrol.collections.ViewControlBlockEntities;
+import mod.ds928.viewcontrol.collections.ViewControlBlocks;
+import net.createmod.catnip.lang.FontHelper;
+import net.minecraft.resources.ResourceKey;
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -26,13 +27,9 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-import static mod.ds928.viewcontrol.blocks.ViewSeeker.BISMUTH_BLOCK;
-import static mod.ds928.viewcontrol.blocks.ViewSeeker.BLOCKS;
+import static mod.ds928.viewcontrol.blocks.viewseeker.ViewSeeker.BISMUTH_BLOCK;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(ViewControl.MODID)
@@ -43,6 +40,18 @@ public class ViewControl
 
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+
+    public static final CreateRegistrate REGISTRATE = CreateRegistrate.create(ViewControl.MODID)
+            .defaultCreativeTab((ResourceKey<CreativeModeTab>) null)
+            .setTooltipModifierFactory(item ->
+                    new ItemDescription.Modifier(item, FontHelper.Palette.STANDARD_CREATE)
+                            .andThen(TooltipModifier.mapNull(KineticStats.create(item)))
+            );
+
+    static {
+        REGISTRATE.setTooltipModifierFactory(item -> new ItemDescription.Modifier(item, FontHelper.Palette.STANDARD_CREATE)
+                .andThen(TooltipModifier.mapNull(KineticStats.create(item))));
+    }
 
     public ViewControl(IEventBus modEventBus, ModContainer modContainer)
     {
@@ -57,7 +66,10 @@ public class ViewControl
         NeoForge.EVENT_BUS.register(this);
         CREATIVE_MODE_TABS.register(modEventBus);
 
-        ViewSeeker.register(modEventBus);
+        REGISTRATE.registerEventListeners(modEventBus);
+        ViewControlBlocks.register();
+        ViewControlBlockEntities.register();
+        //ViewSeeker.register(modEventBus);
 
         // Register the item to a creative tab
         modEventBus.addListener(this::addCreative);
@@ -82,10 +94,7 @@ public class ViewControl
     // Add the example block item to the building blocks tab
     private void addCreative(BuildCreativeModeTabContentsEvent event)
     {
-        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS)
-        {
-            event.accept(BISMUTH_BLOCK);
-        }
+
     }
 
     // You can use SubscribeEvent and let the Event Bus discover methods to call
