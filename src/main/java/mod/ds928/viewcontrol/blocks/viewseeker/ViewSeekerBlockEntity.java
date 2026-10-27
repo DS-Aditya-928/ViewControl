@@ -114,21 +114,30 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
 
             if(ridingEntity != null)
             {
-
                 SubLevelAccess baseLevel = Sable.HELPER.getContaining(ridingEntity);
                 if(baseLevel != null)
                 {
-                    Pose3dc base = baseLevel.logicalPose();
-                    Vector3d oAngles = new Vector3d();
-                    oAngles = base.orientation().getEulerAnglesXYZ(oAngles);
+                    Quaterniondc liveQ = baseLevel.logicalPose().orientation();;
 
-                    Vec2 baseVec2 = new Vec2((float) Math.toDegrees(oAngles.x) * -1, (float) Math.toDegrees(oAngles.y) * -1);
+                    Quaterniond Q = new Quaterniond(liveQ);
+                    double localPitchRad = Math.toRadians(viewAngle.x);
+                    double localYawRad   = Math.toRadians(viewAngle.y);
 
-                    viewAngle = viewAngle.add(baseVec2);
+                    double f = Math.cos(-localYawRad - Math.PI);
+                    double f1 = Math.sin(-localYawRad - Math.PI);
+                    double f2 = -Math.cos(-localPitchRad);
+                    double f3 = Math.sin(-localPitchRad);
 
-                    float normalizedPitch = Mth.wrapDegrees(viewAngle.x);
-                    float normalizedYaw = Mth.wrapDegrees(viewAngle.y);
-                    viewAngle = new Vec2(normalizedPitch, normalizedYaw);
+                    Vector3d localLookDir = new Vector3d(f1 * f2, f3, f * f2);
+                    Vector3d worldLookDir = localLookDir.rotate(Q, new Vector3d());
+
+                    double worldYaw = Math.toDegrees(Math.atan2(-worldLookDir.x, worldLookDir.z));
+                    double worldPitch = Math.toDegrees(-Math.asin(Mth.clamp( worldLookDir.y, -1.0F, 1.0F)));
+
+                    worldYaw = Mth.wrapDegrees(worldYaw);
+                    worldPitch = Mth.clamp(worldPitch, -90.0F, 90.0F);
+
+                    viewAngle = new Vec2((float) worldPitch, (float) worldYaw);
                 }
             }
 

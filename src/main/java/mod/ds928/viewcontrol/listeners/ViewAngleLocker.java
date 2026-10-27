@@ -28,7 +28,6 @@ public class ViewAngleLocker {
     public static void onCameraSetup(ViewportEvent.ComputeCameraAngles event) {
         //this code is client sided, so run comp logic here based on items in inventory.
 
-
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             prevSubRot = null;
@@ -47,7 +46,6 @@ public class ViewAngleLocker {
             return;
         }
 
-        // 1. Get the smooth partial-tick interpolated orientation (NOT logicalPose)
         Quaterniondc liveQ = null;
         if (baseLevel instanceof ClientSubLevel cs) {
             liveQ = cs.renderPose().orientation();
@@ -55,42 +53,32 @@ public class ViewAngleLocker {
             liveQ = baseLevel.logicalPose().orientation();
         }
 
-        // Ensure orientation exists and isn't a degenerate/null identity
         if (liveQ != null && (Math.abs(liveQ.w() - 1.0) > 1e-4
                 || Math.abs(liveQ.x()) > 1e-4
                 || Math.abs(liveQ.y()) > 1e-4
                 || Math.abs(liveQ.z()) > 1e-4)) {
 
             Quaterniond currentQ = new Quaterniond(liveQ);
-
-            // 2. Compute the smooth frame-to-frame delta in quaternion space
             if (prevSubRot != null) {
-                // World delta rotation between previous frame and current frame
                 Quaterniond deltaWorld = new Quaterniond(currentQ).mul(new Quaterniond(prevSubRot).invert());
 
-                // Optional: If ridingEntity has a base yaw (like a seat), apply its local coordinate space
                 float baseYaw = ridingEntity.getYRot();
                 Quaterniond baseYawQ = new Quaterniond().rotationY(Math.toRadians(-baseYaw));
                 Quaterniond seatQ = new Quaterniond(currentQ).mul(baseYawQ);
 
-                // Conjugate into the entity's local coordinate space
                 Quaterniond deltaLocal = new Quaterniond(seatQ).invert().mul(deltaWorld).mul(seatQ);
 
-                // Extract small delta Euler angles (YXZ avoids gimbal-lock for micro-deltas)
                 Vector3d deltaEuler = deltaLocal.getEulerAnglesYXZ(new Vector3d());
                 float deltaYaw = (float) Math.toDegrees(deltaEuler.y);
                 float deltaPitch = (float) Math.toDegrees(deltaEuler.x);
 
-                // 3. Apply deltas to player look angles
                 float newYaw = Mth.wrapDegrees(mc.player.getYRot() + deltaYaw);
                 float newPitch = Mth.clamp(mc.player.getXRot() - deltaPitch, -90.0F, 90.0F);
 
-                // Update player state
                 mc.player.setYRot(newYaw);
                 mc.player.setYHeadRot(newYaw);
                 mc.player.setXRot(newPitch);
 
-                // 4. Update the camera event (DO NOT overwrite yRotO / xRotO here)
                 event.setYaw(newYaw);
                 event.setPitch(newPitch);
             }
