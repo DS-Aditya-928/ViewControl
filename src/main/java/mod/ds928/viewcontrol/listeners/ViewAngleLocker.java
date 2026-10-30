@@ -26,7 +26,7 @@ public class ViewAngleLocker {
     static Quaterniond prevSubRot = null;
     @SubscribeEvent
     public static void onCameraSetup(ViewportEvent.ComputeCameraAngles event) {
-        //this code is client sided, so run comp logic here based on items in inventory.
+        //this code is client sided, so we run comp logic here based on items in inventory.
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {

@@ -4,6 +4,8 @@ import com.google.common.collect.ImmutableList;
 import com.simibubi.create.Create;
 import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import com.simibubi.create.content.redstone.link.LinkBehaviour;
+import com.simibubi.create.content.redstone.link.RedstoneLinkFrequencySlot;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
@@ -19,6 +21,7 @@ import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.simulated_team.simulated.content.blocks.gimbal_sensor.GimbalSensorBlock;
+import dev.simulated_team.simulated.content.blocks.redstone.linked_typewriter.screen.LinkedTypewriterMenuCommon;
 import dev.simulated_team.simulated.data.SimLang;
 import mod.ds928.viewcontrol.ViewControl;
 import net.createmod.catnip.data.Iterate;
@@ -32,8 +35,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -41,7 +47,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Quaternionf;
@@ -55,22 +63,14 @@ import java.util.logging.Logger;
 
 import static java.lang.Math.*;
 
-public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGoggleInformation {
+public class ViewSeekerBlockEntity extends SmartBlockEntity  {
     private static final Pose3dc IDENTITY_POSE = new Pose3d(new Vector3d(), new Quaterniond(), new Vector3d(), new Vector3d(1.0));
-    private static final double MAX_ANGLE_X = Math.toRadians(90);
-    private static final double MAX_ANGLE_Z = Math.toRadians(90);
     private final EnumMap<Direction, Integer> redstoneMap;
 
-    // Client Animations
-    private final Vector3d previousAngles = new Vector3d(0, 0, 0);
-    private final Vector3d angleInertia = new Vector3d(110, 110, 34);
-    private final Vector3d angleDamping = new Vector3d(0.2, 0.2, 0.2);
-
+    private float deadzoneDeg = 3.f;
+    private LinkBehaviour link;
 
     private ViewSeekerScrollValueBehaviour axisBehaviour;
-    private Vector3d eulerAngles = new Vector3d(0, 0, 0);
-    private Vector3d angleVelocities = new Vector3d(0, 0, 0);
-    private Quaterniond lastShellOrientation = null;
 
     //stored separately for goggle information and display sources
     private double ZAngle;
@@ -80,8 +80,7 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
 
     public ViewSeekerBlockEntity(final BlockEntityType<?> type, final BlockPos pos, final BlockState state) {
         super(type, pos, state);
-
-        //Unknown if this is needed, but better to be safe than sorry - cyvack
+        
         this.redstoneMap = new EnumMap<>(Direction.class);
         for (final Direction dir : Iterate.directions) {
             this.redstoneMap.put(dir, 0);
@@ -90,10 +89,23 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
 
     @Override
     public void addBehaviours(final List<BlockEntityBehaviour> behaviours) {
-        behaviours.add((this.axisBehaviour = new ViewSeekerScrollValueBehaviour(this)).between(-90, 90));
+        (this.axisBehaviour = new ViewSeekerScrollValueBehaviour(this)).between(-90, 90);
         this.axisBehaviour.primaryValue = 45;
         this.axisBehaviour.secondaryValue = 45;
+
+        createLink();
+        behaviours.add(link);
     }
+
+    protected void createLink() {
+        ViewControl.LOGGER.info("Created link");
+        Pair<ValueBoxTransform, ValueBoxTransform> slots =
+                ValueBoxTransform.Dual.makeSlots(ViewSeekerRSLinkFreqSlot::new);
+        link = LinkBehaviour.transmitter(this, slots, this::getSignal);
+
+    }
+
+    public int getSignal(){return 0;}
 
     @Override
     public void initialize() {
@@ -108,36 +120,18 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
 
         if(boundPlayer != null)
         {
-            Vec2 viewAngle = new Vec2(this.boundPlayer.getXRot(), this.boundPlayer.getYRot());
+            Vector3d worldLookDir = getWorldLookDir();
 
+            //MODIFY worldLookDir IF NEEDED
             Entity ridingEntity = boundPlayer.getVehicle();
-
             if(ridingEntity != null)
             {
                 SubLevelAccess baseLevel = Sable.HELPER.getContaining(ridingEntity);
                 if(baseLevel != null)
                 {
                     Quaterniondc liveQ = baseLevel.logicalPose().orientation();;
-
                     Quaterniond Q = new Quaterniond(liveQ);
-                    double localPitchRad = Math.toRadians(viewAngle.x);
-                    double localYawRad   = Math.toRadians(viewAngle.y);
-
-                    double f = Math.cos(-localYawRad - Math.PI);
-                    double f1 = Math.sin(-localYawRad - Math.PI);
-                    double f2 = -Math.cos(-localPitchRad);
-                    double f3 = Math.sin(-localPitchRad);
-
-                    Vector3d localLookDir = new Vector3d(f1 * f2, f3, f * f2);
-                    Vector3d worldLookDir = localLookDir.rotate(Q, new Vector3d());
-
-                    double worldYaw = Math.toDegrees(Math.atan2(-worldLookDir.x, worldLookDir.z));
-                    double worldPitch = Math.toDegrees(-Math.asin(Mth.clamp( worldLookDir.y, -1.0F, 1.0F)));
-
-                    worldYaw = Mth.wrapDegrees(worldYaw);
-                    worldPitch = Mth.clamp(worldPitch, -90.0F, 90.0F);
-
-                    viewAngle = new Vec2((float) worldPitch, (float) worldYaw);
+                    worldLookDir = worldLookDir.rotate(Q, new Vector3d());
                 }
             }
 
@@ -145,86 +139,64 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
             if(counter%20 == 0)
             {
                 counter = 0;
+                double worldYaw = Math.toDegrees(Math.atan2(-worldLookDir.x, worldLookDir.z));
+                double worldPitch = Math.toDegrees(-Math.asin(Mth.clamp( worldLookDir.y, -1.0F, 1.0F)));
 
+                worldYaw = Mth.wrapDegrees(worldYaw);
+                worldPitch = Mth.clamp(worldPitch, -90.0F, 90.0F);
 
-                ViewControl.LOGGER.info("{} {}", viewAngle.x, viewAngle.y);
+                ViewControl.LOGGER.info("{} {}", worldPitch, worldYaw);
+                ViewControl.LOGGER.info("{} {} {}", link.isAlive(), link.getNetworkKey(), link.getLocation().getZ());
             }
+
+            if (subLevel == null)
+                return;
+
+
+            Quaterniond trueOrientation = new Quaterniond(subLevel.logicalPose().orientation());
+            Vector3d localLookDir = new Vector3d(worldLookDir)
+                    .normalize()
+                    .rotate(new Quaterniond(trueOrientation).invert());
+
+            double deltaYaw = Math.toDegrees(Math.atan2(-localLookDir.x, localLookDir.z));
+            double deltaPitch = Math.toDegrees(Math.asin(Mth.clamp(localLookDir.y, -1.0, 1.0)));
+
+            if(abs(deltaYaw) <= deadzoneDeg)
+                deltaYaw = 0;
+            if(abs(deltaPitch) <= deadzoneDeg)
+                deltaPitch = 0;
+
+            this.ZAngle = Mth.clamp(deltaYaw/3, -14, 14);
+            this.XAngle = Mth.clamp(deltaPitch/3, -14, 14);
+
+            this.setPower((int) this.ZAngle, Direction.EAST);
+            this.setPower((int) -this.ZAngle, Direction.WEST);
+            this.setPower((int) this.XAngle, Direction.SOUTH);
+            this.setPower((int) -this.XAngle, Direction.NORTH);
         }
-
-        if (subLevel == null)
-            return;
-
-        final Vector3d ld = JOMLConversion.toJOML(Vec3.atLowerCornerOf(Direction.DOWN.getNormal()));
-        subLevel.logicalPose().orientation().transformInverse(ld);
-
-        this.XAngle = ld.y() < 0 || ld.z() * ld.z() > 0.001 ? atan2(ld.z(), -ld.y()) : 0;
-        this.ZAngle = ld.y() < 0 || ld.x() * ld.x() > 0.001 ? atan2(ld.x(), -ld.y()) : 0;
-
-        this.setPower(this.ZAngle, Direction.EAST);
-        this.setPower(-this.ZAngle, Direction.WEST);
-
-        this.setPower(this.XAngle, Direction.SOUTH);
-        this.setPower(-this.XAngle, Direction.NORTH);
     }
 
-    private void setPower(final double angle, final Direction dir) {
-        final boolean alongPrimary = (dir.getAxis() == this.getBlockState().getValue(GimbalSensorBlock.HORIZONTAL_AXIS));
-        final float angleLimit = alongPrimary ? this.axisBehaviour.primaryValue : this.axisBehaviour.secondaryValue;
+    private @NotNull Vector3d getWorldLookDir() {
+        Vec2 viewAngle = new Vec2(this.boundPlayer.getXRot(), this.boundPlayer.getYRot());
+        double localPitchRad = Math.toRadians(viewAngle.x);
+        double localYawRad   = Math.toRadians(viewAngle.y);
 
-        final int newPower = angleLimit == 0 ? 0 : Math.clamp((int) (14.5 * angle / Math.toRadians(angleLimit) + 0.5), 0, 15);
+        double f = Math.cos(-localYawRad - Math.PI);
+        double f1 = Math.sin(-localYawRad - Math.PI);
+        double f2 = -Math.cos(-localPitchRad);
+        double f3 = Math.sin(-localPitchRad);
+
+        //THIS IS OUR MATH BASIS
+        return new Vector3d(f1 * f2, f3, f * f2);
+    }
+
+    private void setPower(final int newPower, final Direction dir) {
+
         if (this.redstoneMap.get(dir) != newPower) {
             this.redstoneMap.put(dir, newPower);
             this.level.updateNeighborsAt(this.worldPosition, this.getBlockState().getBlock());
             this.level.updateNeighborsAt(this.worldPosition.relative(dir), this.getBlockState().getBlock());
         }
-    }
-
-    public Quaternionf getBaseQuaternion() {
-        final Quaternionf Q = new Quaternionf();
-        final float angle = Direction.fromAxisAndDirection(this.getBlockState().getValue(GimbalSensorBlock.HORIZONTAL_AXIS), Direction.AxisDirection.POSITIVE).toYRot();
-        Q.rotateY((float) Math.toRadians(angle));
-        return Q;
-    }
-
-    public Quaternionf applyPrimaryQuaternion(final Quaternionf Q, final float partialTick) {
-        Q.rotateZ(this.lerp((float) this.previousAngles.x, (float) this.eulerAngles.x, partialTick));
-        return Q;
-    }
-
-    public Quaternionf applySecondaryQuaternion(final Quaternionf Q, final float partialTick) {
-        Q.rotateX(this.lerp((float) this.previousAngles.y, (float) this.eulerAngles.y, partialTick));
-        return Q;
-    }
-
-    public Quaternionf applyCompassQuaternion(final Quaternionf Q, final float partialTick) {
-        Q.rotateY(this.lerp((float) this.previousAngles.z, (float) this.eulerAngles.z, partialTick));
-        return Q;
-    }
-
-    private Vector3d transformBaseInverse(final Vector3d v, final Pose3dc ctx) {
-        final float angle = Direction.fromAxisAndDirection(this.getBlockState().getValue(GimbalSensorBlock.HORIZONTAL_AXIS), Direction.AxisDirection.POSITIVE).toYRot();
-        ctx.orientation().transformInverse(v);
-        v.rotateY(-Math.toRadians(angle));
-        return v;
-    }
-
-    private Vector3d transformPrimaryInverse(final Vector3d v) {
-        v.rotateZ(-this.eulerAngles.x);
-        return v;
-    }
-
-    private Vector3d transformSecondaryInverse(final Vector3d v) {
-        v.rotateX(-this.eulerAngles.y);
-        return v;
-    }
-
-    private Vector3d transformCompassInverse(final Vector3d v) {
-        v.rotateY(-this.eulerAngles.z);
-        return v;
-    }
-
-    float lerp(final float a, final float b, final float t) {
-        return a * (1 - t) + b * t;
     }
 
     public int getPower(final Direction dir) {
@@ -248,12 +220,14 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
             powers.putInt(entry.getKey().getName(), entry.getValue());
         }
         if (!clientPacket) {
+            /*
             tag.putFloat("Angle1", (float) this.eulerAngles.x);
             tag.putFloat("Angle2", (float) this.eulerAngles.y);
             tag.putFloat("Angle3", (float) this.eulerAngles.z);
             tag.putFloat("Vel1", (float) this.angleVelocities.x);
             tag.putFloat("Vel2", (float) this.angleVelocities.y);
             tag.putFloat("Vel3", (float) this.angleVelocities.z);
+             */
         }
 
         tag.putDouble("x_angle", this.XAngle);
@@ -273,6 +247,7 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
             }
         }
         if (!clientPacket) {
+            /*
             float x = tag.getFloat("Angle1");
             float y = tag.getFloat("Angle2");
             float z = tag.getFloat("Angle3");
@@ -281,6 +256,7 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
             y = tag.getFloat("Vel2");
             z = tag.getFloat("Vel3");
             this.angleVelocities = new Vector3d(x, y, z);
+             */
         }
 
         this.XAngle = tag.getDouble("x_angle");
@@ -442,7 +418,7 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
 
     }
 
-
+    /*
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
 //        tooltip.add(Component.literal("hello"));
@@ -465,4 +441,5 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements IHaveGogg
 
         return true;
     }
+    */
 }

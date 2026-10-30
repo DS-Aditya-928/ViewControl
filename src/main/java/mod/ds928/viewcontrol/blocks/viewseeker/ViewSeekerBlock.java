@@ -5,6 +5,7 @@ import com.simibubi.create.foundation.block.IBE;
 import dev.simulated_team.simulated.index.SimBlockEntityTypes;
 import dev.simulated_team.simulated.index.SimBlockShapes;
 import dev.simulated_team.simulated.multiloader.CommonRedstoneBlock;
+import it.unimi.dsi.fastutil.doubles.DoubleList;
 import mod.ds928.viewcontrol.collections.ViewControlBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
@@ -84,7 +86,7 @@ public class ViewSeekerBlock extends Block implements IBE<ViewSeekerBlockEntity>
 
     @Override
     public VoxelShape getShape(final BlockState pState, final BlockGetter pLevel, final BlockPos pPos, final CollisionContext ctx) {
-        return SimBlockShapes.GIMBAL_SENSOR;
+        return Shapes.block();
     }
 
     @Override
