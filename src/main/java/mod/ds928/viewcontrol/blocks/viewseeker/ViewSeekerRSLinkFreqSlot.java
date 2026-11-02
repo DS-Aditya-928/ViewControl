@@ -1,6 +1,7 @@
 package mod.ds928.viewcontrol.blocks.viewseeker;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
 import net.createmod.catnip.math.AngleHelper;
@@ -11,29 +12,52 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-public class ViewSeekerRSLinkFreqSlot extends ValueBoxTransform.Dual {
-
-    public ViewSeekerRSLinkFreqSlot(boolean first) {
+public class ViewSeekerRSLinkFreqSlot<T> extends ValueBoxTransform.Dual {
+    private Direction plane;
+    T hardVal;
+    protected ViewSeekerRSLinkFreqSlot(boolean first, Direction direction) {
         super(first);
+        this.plane = direction;
     }
 
-    Vec3 horizontal = VecHelper.voxelSpace(10f, 5.5f, 2.5f);
-    Vec3 vertical = VecHelper.voxelSpace(10f, 2.5f, 5.5f);
 
+    public ViewSeekerRSLinkFreqSlot(boolean first) {
+        this(first, Direction.UP);
+    }
+
+    public static java.util.function.Function<Boolean, ViewSeekerRSLinkFreqSlot> create(Direction direction) {
+        return first -> new ViewSeekerRSLinkFreqSlot(first, direction);
+    }
     @Override
     public Vec3 getLocalOffset(LevelAccessor level, BlockPos pos, BlockState state) {
-        Vec3 location = VecHelper.voxelSpace(8f, 3.01f, 5.5f);
+        Vec3 location = null;
 
-        if (true) {
-            location = VecHelper.voxelSpace(8f, 16.f, 0.f);
-            if (isFirst())
-                location = location.add(0, 0, 5 / 16f);
-            return rotateHorizontally(state, location);
+        switch(this.plane)
+        {
+            case UP:
+            {
+                location = VecHelper.voxelSpace(8f, 16.f, 4.f);
+                break;
+            }
+            case DOWN:
+            {
+                location = VecHelper.voxelSpace(8f, 0.f, 4.f);
+                break;
+            }
         }
 
         if (isFirst())
-            location = location.add(0, 0, 5 / 16f);
-        location = VecHelper.rotateCentered(location, 0, Direction.Axis.X);
+        {
+            switch(this.plane)
+            {
+                case DOWN:
+                case UP:
+                {
+                    location = location.add(0, 0, 8 / 16f);
+                    break;
+                }
+            }
+        }
         return location;
     }
 
@@ -48,6 +72,16 @@ public class ViewSeekerRSLinkFreqSlot extends ValueBoxTransform.Dual {
                 .rotateXDegrees(xRot);
 
          */
+        //ms.mulPose((Axis.YP.rotationDegrees(90)));
+        switch (this.plane)
+        {
+            case Direction.UP:
+            {
+                ms.mulPose((Axis.XP.rotationDegrees(90)));
+                break;
+            }
+        }
+
     }
 
     @Override

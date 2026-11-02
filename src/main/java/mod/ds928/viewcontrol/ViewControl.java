@@ -4,7 +4,8 @@ import com.simibubi.create.foundation.data.CreateRegistrate;
 import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.KineticStats;
 import com.simibubi.create.foundation.item.TooltipModifier;
-import mod.ds928.viewcontrol.blocks.viewseeker.ViewSeeker;
+import com.tterrag.registrate.Registrate;
+import mod.ds928.viewcontrol.collections.SimMenuTypes;
 import mod.ds928.viewcontrol.collections.ViewControlBlockEntities;
 import mod.ds928.viewcontrol.collections.ViewControlBlocks;
 import net.createmod.catnip.lang.FontHelper;
@@ -16,7 +17,6 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -28,8 +28,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
-
-import static mod.ds928.viewcontrol.blocks.viewseeker.ViewSeeker.BISMUTH_BLOCK;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(ViewControl.MODID)
@@ -55,6 +53,7 @@ public class ViewControl
 
     public ViewControl(IEventBus modEventBus, ModContainer modContainer)
     {
+        LOGGER.info("Constructor Called");
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
 
@@ -64,11 +63,12 @@ public class ViewControl
         // Note that this is necessary if and only if we want *this* class (ExampleMod) to respond directly to events.
         // Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
         NeoForge.EVENT_BUS.register(this);
-        CREATIVE_MODE_TABS.register(modEventBus);
+        //CREATIVE_MODE_TABS.register(modEventBus);
 
         REGISTRATE.registerEventListeners(modEventBus);
         ViewControlBlocks.register();
         ViewControlBlockEntities.register();
+        SimMenuTypes.register();
         //ViewSeeker.register(modEventBus);
 
         // Register the item to a creative tab
