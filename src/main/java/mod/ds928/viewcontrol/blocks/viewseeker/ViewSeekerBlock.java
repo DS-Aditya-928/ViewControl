@@ -6,7 +6,6 @@ import com.simibubi.create.foundation.block.IBE;
 import mod.ds928.viewcontrol.collections.ViewControlBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -56,15 +55,7 @@ public class ViewSeekerBlock extends HorizontalDirectionalBlock implements IBE<V
 
     @Override
     public boolean isSignalSource(final BlockState state) {
-        return true;
-    }
-
-    public int getSignal(final BlockState pState, final BlockGetter pLevel, final BlockPos pPos, final Direction side) {
-        final ViewSeekerBlockEntity be = this.getBlockEntity(pLevel, pPos);
-        if (be == null)
-            return 0;
-
-        return be.getPower(side.getOpposite());
+        return false;
     }
 
     @Override
@@ -85,12 +76,12 @@ public class ViewSeekerBlock extends HorizontalDirectionalBlock implements IBE<V
     }
 
     @Override
-    public VoxelShape getShape(final BlockState pState, final BlockGetter pLevel, final BlockPos pPos, final CollisionContext ctx) {
+    public @NotNull VoxelShape getShape(final @NotNull BlockState pState, final @NotNull BlockGetter pLevel, final @NotNull BlockPos pPos, final @NotNull CollisionContext ctx) {
         return Shapes.block();
     }
 
     @Override
-    public BlockState mirror(final BlockState state, final Mirror mirrorIn) {
+    public @NotNull BlockState mirror(final @NotNull BlockState state, final @NotNull Mirror mirrorIn) {
         return state;
     }
 
@@ -117,8 +108,6 @@ public class ViewSeekerBlock extends HorizontalDirectionalBlock implements IBE<V
             final MutableBoolean success = new MutableBoolean(false);
 
             this.withBlockEntityDo(level, blockPos, (be) -> {
-
-
                 if (player.isShiftKeyDown()) {
                     if (!level.isClientSide) {
                         this.displayScreen(be, player);

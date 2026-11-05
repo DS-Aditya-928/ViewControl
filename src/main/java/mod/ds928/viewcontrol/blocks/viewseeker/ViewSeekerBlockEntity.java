@@ -2,7 +2,7 @@ package mod.ds928.viewcontrol.blocks.viewseeker;
 
 import com.google.common.collect.ImmutableList;
 import com.simibubi.create.Create;
-import com.simibubi.create.content.redstone.link.LinkBehaviour;
+import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
@@ -40,13 +40,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -56,18 +56,18 @@ import static java.lang.Math.*;
 
 public class ViewSeekerBlockEntity extends SmartBlockEntity implements MenuProvider {
     private static final Pose3dc IDENTITY_POSE = new Pose3d(new Vector3d(), new Quaterniond(), new Vector3d(), new Vector3d(1.0));
-    private final EnumMap<Direction, Integer> redstoneMap;
+
 
     protected int deadzoneDeciDeg = 0;
     private double deltaYaw;
     private double deltaPitch;
 
-    private EnumMap<Direction, LinkBehaviour> links;
+    private final EnumMap<Direction, Integer> redstoneMap;
+    public enum LinkSlot {
+        FIRST, SECOND, THIRD, FOURTH
+    }
 
-    private ViewSeekerScrollValueBehaviour scrollValueBehaviour;
-    private DeadzoneScrollValueBehaviour dzScrollValueBehaviour;
-
-    //stored separately for goggle information and display sources
+    public List<IntegratedLink> redstoneLinks = new ArrayList<>(4);
 
     protected Player boundPlayer = null;
 
@@ -78,29 +78,20 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements MenuProvi
         for (final Direction dir : Iterate.directions) {
             this.redstoneMap.put(dir, 0);
         }
+
+        for (LinkSlot slot : LinkSlot.values()) {
+            this.redstoneLinks.add(new IntegratedLink(RedstoneLinkNetworkHandler.Frequency.EMPTY, RedstoneLinkNetworkHandler.Frequency.EMPTY, slot.name(), pos));
+        }
     }
 
     @Override
     public void addBehaviours(final List<BlockEntityBehaviour> behaviours) {
-        behaviours.add((this.dzScrollValueBehaviour = new DeadzoneScrollValueBehaviour(this)));
-
-        this.links = new EnumMap<>(Direction.class);
-
-        Pair<ValueBoxTransform, ValueBoxTransform> upSlots =
-                ValueBoxTransform.Dual.makeSlots(ViewSeekerRSLinkFreqSlot.create(Direction.UP));
-        links.put(Direction.UP, LinkBehaviour.transmitter(this, upSlots, this::getSignal));
-        behaviours.add(links.get(Direction.UP));
-
-        Pair<ValueBoxTransform, ValueBoxTransform> downSlots =
-                ValueBoxTransform.Dual.makeSlots(ViewSeekerRSLinkFreqSlot.create(Direction.DOWN));
-        links.put(Direction.DOWN, LinkBehaviour.transmitter(this, downSlots, this::getSignal));
-        //behaviours.add(links.get(Direction.DOWN));
+        DeadzoneScrollValueBehaviour dzScrollValueBehaviour;
+        behaviours.add((dzScrollValueBehaviour = new DeadzoneScrollValueBehaviour(this)));
 
         ViewControl.LOGGER.info("Created link");
     }
 
-    public int getSignal(){return 0;}
-    public int getSignal2(){return 2;}
     @Override
     public void initialize() {
         super.initialize();
@@ -187,6 +178,7 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements MenuProvi
 
         if (this.redstoneMap.get(dir) != newPower) {
             this.redstoneMap.put(dir, newPower);
+            assert this.level != null;
             this.level.updateNeighborsAt(this.worldPosition, this.getBlockState().getBlock());
             this.level.updateNeighborsAt(this.worldPosition.relative(dir), this.getBlockState().getBlock());
         }
