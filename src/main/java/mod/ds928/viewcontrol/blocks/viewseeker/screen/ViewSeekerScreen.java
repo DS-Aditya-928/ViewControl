@@ -1,15 +1,12 @@
 package mod.ds928.viewcontrol.blocks.viewseeker.screen;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler;
-import com.simibubi.create.foundation.gui.AllIcons;
 import com.simibubi.create.foundation.gui.menu.AbstractSimiContainerScreen;
-import com.simibubi.create.foundation.gui.widget.IconButton;
-import dev.simulated_team.simulated.content.blocks.redstone.linked_typewriter.screen.widgets.ConfirmationWidgetBase;
-import dev.simulated_team.simulated.data.SimLang;
 //import dev.simulated_team.simulated.index.SimGUITextures;
 import mod.ds928.viewcontrol.ViewControl;
 import mod.ds928.viewcontrol.blocks.viewseeker.IntegratedLink;
+import mod.ds928.viewcontrol.blocks.viewseeker.ViewSeekerBlockEntity;
+import mod.ds928.viewcontrol.blocks.viewseeker.network.ViewSeekerLinksSyncPacket;
 import mod.ds928.viewcontrol.collections.SimGUITextures;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,22 +14,19 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.EnumMap;
 import java.util.Objects;
 
 public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenuCommon> {
-
-    private int numEntries;
     //private final List<IntegratedLink> originalEntries;
 
     //public static final SimGUITextures MODIFICATION_MENU = SimGUITextures.LINKED_TYPEWRITER_KEY_MODIFICATION_MENU;
     //public static final SimGUITextures MODIFICATION_ENTRY = SimGUITextures.LINKED_TYPEWRITER_BIND;
     public static final SimGUITextures VIEWSEEKER_GUI = SimGUITextures.VIEWSEEKER_GUI;
-
-    public List<PsuedoKeyboardEntry> psuedoEntries = new ArrayList<>();
+    public EnumMap<ViewSeekerBlockEntity.LinkSlot, PsuedoKeyboardEntry> psuedoEntries = new EnumMap<>(ViewSeekerBlockEntity.LinkSlot.class);
 
     //public IconButton confirmationWidget;
     //public ConfirmationWidgetBase cancelEntryWidget;
@@ -40,7 +34,6 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
 
     public ViewSeekerScreen(ViewSeekerMenuCommon menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        numEntries = menu.contentHolder.redstoneLinks.size();
     }
 
     @Override
@@ -88,43 +81,55 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
             ViewControl.LOGGER.info("New text box value {}", newValue );
         });
         this.addWidget(this.deadzoneBox);
-        this.startModifying(this.menu.contentHolder.redstoneLinks);
+        this.startModifying(this.menu.contentHolder.getRedstoneLinks());
     }
 
-    public void startModifying(List<IntegratedLink> toModify) {
+    @Override
+    public void onClose() {
+        EnumMap<ViewSeekerBlockEntity.LinkSlot, IntegratedLink> updatedLinks = new EnumMap<>(ViewSeekerBlockEntity.LinkSlot.class);
+
+        for (ViewSeekerBlockEntity.LinkSlot slot : ViewSeekerBlockEntity.LinkSlot.values()) {
+            IntegratedLink updatedLink = this.psuedoEntries.get(slot).finishModifications();
+            updatedLinks.put(slot, updatedLink);
+            ViewControl.LOGGER.info("Updated Freq {} {}", this.psuedoEntries.get(slot).first, this.psuedoEntries.get(slot).second);
+        }
+        ViewControl.LOGGER.info("Closed {} ", updatedLinks.keySet());
+
+        this.menu.contentHolder.updateLinks(updatedLinks);
+        PacketDistributor.sendToServer(
+                new ViewSeekerLinksSyncPacket(this.menu.contentHolder.getBlockPos(), updatedLinks)
+        );
+        super.onClose();
+    }
+
+    public void startModifying(EnumMap<ViewSeekerBlockEntity.LinkSlot, IntegratedLink> toModify) {
         this.psuedoEntries.clear();
         final ViewSeekerMenuCommon menu = this.getMenu();
         menu.slotsActive = true;
 
-        for (int i = 0; i < this.numEntries; i++) {
-            PsuedoKeyboardEntry psuedoEntry = new PsuedoKeyboardEntry(i);
+        for (ViewSeekerBlockEntity.LinkSlot slot : ViewSeekerBlockEntity.LinkSlot.values()) {
+            PsuedoKeyboardEntry psuedoEntry = new PsuedoKeyboardEntry(slot.ordinal());
 
-            if (toModify != null && i < toModify.size()) {
-                IntegratedLink original = toModify.get(i);
-                psuedoEntry.keyCode(original.linkID)
+            IntegratedLink original = toModify.get(slot);
+            if(original != null)
+            {
+                psuedoEntry.linkID(original.linkID)
                         .first(original.getFirst())
                         .second(original.getSecond());
-                // this.getNewEntries().getKeyMap().remove(original.glfwKeyCode);
             } else {
                 psuedoEntry.first = RedstoneLinkNetworkHandler.Frequency.EMPTY;
                 psuedoEntry.second = RedstoneLinkNetworkHandler.Frequency.EMPTY;
             }
 
-            this.psuedoEntries.add(psuedoEntry);
+            this.psuedoEntries.put(slot, psuedoEntry);
 
             ItemStack first = psuedoEntry.first.getStack();
             ItemStack second = psuedoEntry.second.getStack();
 
             // Each entry takes 2 slots in the ghost inventory
-            menu.ghostInventory.setStackInSlot(i * 2, first);
-            menu.ghostInventory.setStackInSlot(i * 2 + 1, second);
+            menu.ghostInventory.setStackInSlot(slot.ordinal() * 2, first);
+            menu.ghostInventory.setStackInSlot(slot.ordinal() * 2 + 1, second);
         }
-    }
-
-    public void render(final GuiGraphics guiGraphics, final int mouseX, final int mouseY, final float pt, final PoseStack ps) {
-        ps.pushPose();
-
-        ps.popPose();
     }
 
     public int getCenterWidth() {
@@ -135,10 +140,8 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
         return this.topPos;
     }
 
-    public void finishWithoutEntry() {
-        this.disable();
-    }
 
+    /*
     public void disable() {
         final ViewSeekerMenuCommon menu = this.getMenu();
         this.psuedoEntries.clear();
@@ -148,6 +151,7 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
             menu.ghostInventory.setStackInSlot(i, ItemStack.EMPTY);
         }
     }
+     */
 
     public class PsuedoKeyboardEntry {
         public final int index;
@@ -159,7 +163,7 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
             this.index = index;
         }
 
-        public PsuedoKeyboardEntry keyCode(final String linkID) {
+        public PsuedoKeyboardEntry linkID(final String linkID) {
             this.linkID = linkID;
             return this;
         }
@@ -174,24 +178,21 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
             return this;
         }
 
-        public void finishModifications() {
-            if (!Objects.equals(this.linkID, "")) {
-                // Fetch from the ghost inventory using the specific index for this entry
-                int slot1 = this.index * 2;
-                int slot2 = this.index * 2 + 1;
+        public IntegratedLink finishModifications() {
+            int slot1 = this.index * 2;
+            int slot2 = this.index * 2 + 1;
 
-                this.first(RedstoneLinkNetworkHandler.Frequency.of(ViewSeekerScreen.this.getMenu().ghostInventory.getStackInSlot(slot1)));
-                this.second(RedstoneLinkNetworkHandler.Frequency.of(ViewSeekerScreen.this.getMenu().ghostInventory.getStackInSlot(slot2)));
+            this.first(RedstoneLinkNetworkHandler.Frequency.of(ViewSeekerScreen.this.getMenu().ghostInventory.getStackInSlot(slot1)));
+            this.second(RedstoneLinkNetworkHandler.Frequency.of(ViewSeekerScreen.this.getMenu().ghostInventory.getStackInSlot(slot2)));
 
-                /*
-                final LinkedTypewriterEntries.KeyboardEntry entry = new LinkedTypewriterEntries.KeyboardEntry(
-                        this.first,
-                        this.second,
-                        this.glfwKeyCode,
-                        ViewSeekerScreen.this.parentScreen.clientBe.getBlockPos()
-                );
-                */
-            }
+            final IntegratedLink entry = new IntegratedLink(
+                    this.first,
+                    this.second,
+                    this.linkID,
+                    ViewSeekerScreen.this.menu.contentHolder.getBlockPos()
+            );
+
+            return  entry;
         }
     }
 }

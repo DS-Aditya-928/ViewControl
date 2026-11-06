@@ -5,11 +5,14 @@ import com.simibubi.create.foundation.item.ItemDescription;
 import com.simibubi.create.foundation.item.KineticStats;
 import com.simibubi.create.foundation.item.TooltipModifier;
 import com.tterrag.registrate.Registrate;
+import mod.ds928.viewcontrol.blocks.viewseeker.network.ViewSeekerLinksSyncPacket;
 import mod.ds928.viewcontrol.collections.SimMenuTypes;
 import mod.ds928.viewcontrol.collections.ViewControlBlockEntities;
 import mod.ds928.viewcontrol.collections.ViewControlBlocks;
 import net.createmod.catnip.lang.FontHelper;
 import net.minecraft.resources.ResourceKey;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
@@ -73,6 +76,7 @@ public class ViewControl
 
         // Register the item to a creative tab
         modEventBus.addListener(this::addCreative);
+        modEventBus.addListener(this::onRegisterPayloadHandlers);
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
@@ -102,5 +106,16 @@ public class ViewControl
     public void onServerStarting(ServerStartingEvent event) {
         // Do something when the server starts
         LOGGER.info("HELLO from server starting");
+    }
+
+
+    public void onRegisterPayloadHandlers(RegisterPayloadHandlersEvent event) {
+        LOGGER.info("Registering");
+        final PayloadRegistrar registrar = event.registrar(ViewControl.MODID);
+        registrar.playToServer(
+                ViewSeekerLinksSyncPacket.TYPE,
+                ViewSeekerLinksSyncPacket.STREAM_CODEC,
+                ViewSeekerLinksSyncPacket::handle
+        );
     }
 }

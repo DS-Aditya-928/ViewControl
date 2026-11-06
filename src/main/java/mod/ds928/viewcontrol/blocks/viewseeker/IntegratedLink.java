@@ -2,8 +2,10 @@ package mod.ds928.viewcontrol.blocks.viewseeker;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.simibubi.create.Create;
 import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler;
+import mod.ds928.viewcontrol.ViewControl;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -12,6 +14,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
@@ -38,7 +41,7 @@ public class IntegratedLink implements IRedstoneLinkable {
     private final RedstoneLinkNetworkHandler.Frequency first;
     private final RedstoneLinkNetworkHandler.Frequency second;
 
-    private boolean currentlyActive;
+    private int strength = 0;
     private BlockPos pos;
 
     public IntegratedLink(RedstoneLinkNetworkHandler.Frequency first, RedstoneLinkNetworkHandler.Frequency second, final String linkID, final BlockPos pos) {
@@ -53,7 +56,6 @@ public class IntegratedLink implements IRedstoneLinkable {
         this.first = first;
         this.second = second;
 
-        this.currentlyActive = false;
         this.pos = pos;
 
         this.linkID = linkID;
@@ -75,14 +77,6 @@ public class IntegratedLink implements IRedstoneLinkable {
 
     private static @NotNull Item mapOptional(final Optional<Item> optional) {
         return optional.orElse(Items.AIR);
-    }
-
-    public void activate() {
-        this.currentlyActive = true;
-    }
-
-    public void deactivate() {
-        this.currentlyActive = false;
     }
 
     public Couple<RedstoneLinkNetworkHandler.Frequency> getAsCouple() {
@@ -120,7 +114,7 @@ public class IntegratedLink implements IRedstoneLinkable {
     // redstone link functionality
     @Override
     public int getTransmittedStrength() {
-        return this.isAlive() ? 15 : 0;
+        return this.strength;
     }
 
     @Override
@@ -134,7 +128,7 @@ public class IntegratedLink implements IRedstoneLinkable {
 
     @Override
     public boolean isAlive() {
-        return this.currentlyActive;
+        return true;
     }
 
     @Override
@@ -149,5 +143,11 @@ public class IntegratedLink implements IRedstoneLinkable {
 
     public void setLocation(final BlockPos newPos) {
         this.pos = newPos;
+    }
+
+    public void updateStrength(Level level, int x)
+    {
+        this.strength = x;
+        Create.REDSTONE_LINK_NETWORK_HANDLER.updateNetworkOf(level, this);
     }
 }

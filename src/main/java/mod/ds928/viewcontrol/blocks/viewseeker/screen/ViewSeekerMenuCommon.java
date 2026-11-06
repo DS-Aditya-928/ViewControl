@@ -1,6 +1,7 @@
 package mod.ds928.viewcontrol.blocks.viewseeker.screen;
 
 import com.simibubi.create.foundation.gui.menu.GhostItemMenu;
+import mod.ds928.viewcontrol.ViewControl;
 import mod.ds928.viewcontrol.blocks.viewseeker.ViewSeekerBlockEntity;
 import mod.ds928.viewcontrol.collections.SimMenuTypes;
 import net.minecraft.client.Minecraft;
@@ -17,7 +18,6 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 
 public class ViewSeekerMenuCommon extends GhostItemMenu<ViewSeekerBlockEntity> {
     public boolean slotsActive = false;
-    //private ViewSeekerBlockEntity tiedBlock = null;
 
     public ViewSeekerMenuCommon(MenuType<?> type, int id, Inventory inv, RegistryFriendlyByteBuf extraData) {
         super(type, id, inv, extraData);
@@ -29,7 +29,13 @@ public class ViewSeekerMenuCommon extends GhostItemMenu<ViewSeekerBlockEntity> {
 
     @Override
     protected ItemStackHandler createGhostInventory() {
-        return new ItemStackHandler(this.contentHolder.redstoneLinks.size() * 2);
+        ViewControl.LOGGER.info("New Menu");
+        ItemStackHandler x = new ItemStackHandler(ViewSeekerBlockEntity.LinkSlot.values().length * 2);
+        for (ViewSeekerBlockEntity.LinkSlot slot : ViewSeekerBlockEntity.LinkSlot.values()) {
+            x.setStackInSlot(slot.ordinal() * 2, this.contentHolder.getRedstoneLinks().get(slot).getFirstAsItemStack());
+            x.setStackInSlot((slot.ordinal() * 2) + 1, this.contentHolder.getRedstoneLinks().get(slot).getSecondAsItemStack());
+        }
+        return x;
     }
 
     @Override
@@ -49,7 +55,7 @@ public class ViewSeekerMenuCommon extends GhostItemMenu<ViewSeekerBlockEntity> {
     protected void addSlots() {
         this.addPlayerSlots((16 * 2) - 200, 11 + (16 * 3));
 
-        for(int j = 0; j < this.contentHolder.redstoneLinks.size(); j++) {
+        for(int j = 0; j < this.contentHolder.getRedstoneLinks().size(); j++) {
             for (int i = 0; i < 2; i++) {
                 this.addSlot(new GhostSlotHandler(this.ghostInventory, j * 2 + i, 93 + (i * 18), -19 + (j * 34)));
             }
