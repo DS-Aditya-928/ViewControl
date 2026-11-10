@@ -3,7 +3,6 @@ package mod.ds928.viewcontrol.blocks.viewseeker.screen;
 import com.simibubi.create.foundation.gui.menu.GhostItemMenu;
 import mod.ds928.viewcontrol.ViewControl;
 import mod.ds928.viewcontrol.blocks.viewseeker.ViewSeekerBlockEntity;
-import mod.ds928.viewcontrol.collections.SimMenuTypes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -15,6 +14,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
+
+import java.util.Objects;
 
 public class ViewSeekerMenuCommon extends GhostItemMenu<ViewSeekerBlockEntity> {
     public boolean slotsActive = false;
@@ -42,9 +43,10 @@ public class ViewSeekerMenuCommon extends GhostItemMenu<ViewSeekerBlockEntity> {
     protected ViewSeekerBlockEntity createOnClient(final RegistryFriendlyByteBuf extraData) {
         final ClientLevel world = Minecraft.getInstance().level;
 
+        assert world != null;
         final BlockEntity blockEntity = world.getBlockEntity(extraData.readBlockPos());
         if (blockEntity instanceof final ViewSeekerBlockEntity linkedTypewriter) {
-            linkedTypewriter.readClient(extraData.readNbt(), extraData.registryAccess());
+            linkedTypewriter.readClient(Objects.requireNonNull(extraData.readNbt()), extraData.registryAccess());
             return linkedTypewriter;
         }
 

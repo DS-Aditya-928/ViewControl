@@ -32,7 +32,6 @@ import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.jetbrains.annotations.NotNull;
 
 public class ViewSeekerBlock extends HorizontalDirectionalBlock implements IBE<ViewSeekerBlockEntity>, IWrenchable {
-    public static final Property<Direction.Axis> HORIZONTAL_AXIS = BlockStateProperties.HORIZONTAL_AXIS;
     public ViewSeekerBlock(final Properties pProperties) {
         super(pProperties);
     }
@@ -44,12 +43,13 @@ public class ViewSeekerBlock extends HorizontalDirectionalBlock implements IBE<V
 
     @Override
     protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(HORIZONTAL_AXIS);
+        builder.add(FACING);
         super.createBlockStateDefinition(builder);
     }
+
     @Override
     public BlockState getStateForPlacement(final BlockPlaceContext context) {
-        return this.defaultBlockState().setValue(HORIZONTAL_AXIS, context.getHorizontalDirection().getClockWise().getAxis());
+        return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
 
@@ -69,20 +69,8 @@ public class ViewSeekerBlock extends HorizontalDirectionalBlock implements IBE<V
     }
 
     @Override
-    public BlockState rotate(final BlockState state, final Rotation rot) {
-        final Direction.Axis axis = state.getValue(HORIZONTAL_AXIS);
-        return state.setValue(HORIZONTAL_AXIS,
-                rot.rotate(Direction.get(Direction.AxisDirection.POSITIVE, axis)).getAxis());
-    }
-
-    @Override
     public @NotNull VoxelShape getShape(final @NotNull BlockState pState, final @NotNull BlockGetter pLevel, final @NotNull BlockPos pPos, final @NotNull CollisionContext ctx) {
         return Shapes.block();
-    }
-
-    @Override
-    public @NotNull BlockState mirror(final @NotNull BlockState state, final @NotNull Mirror mirrorIn) {
-        return state;
     }
 
     @Override

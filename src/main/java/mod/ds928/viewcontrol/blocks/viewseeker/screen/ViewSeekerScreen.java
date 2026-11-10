@@ -2,7 +2,6 @@ package mod.ds928.viewcontrol.blocks.viewseeker.screen;
 
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler;
 import com.simibubi.create.foundation.gui.menu.AbstractSimiContainerScreen;
-//import dev.simulated_team.simulated.index.SimGUITextures;
 import mod.ds928.viewcontrol.ViewControl;
 import mod.ds928.viewcontrol.blocks.viewseeker.IntegratedLink;
 import mod.ds928.viewcontrol.blocks.viewseeker.ViewSeekerBlockEntity;
@@ -18,18 +17,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.EnumMap;
-import java.util.Objects;
 
 public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenuCommon> {
-    //private final List<IntegratedLink> originalEntries;
-
-    //public static final SimGUITextures MODIFICATION_MENU = SimGUITextures.LINKED_TYPEWRITER_KEY_MODIFICATION_MENU;
-    //public static final SimGUITextures MODIFICATION_ENTRY = SimGUITextures.LINKED_TYPEWRITER_BIND;
     public static final SimGUITextures VIEWSEEKER_GUI = SimGUITextures.VIEWSEEKER_GUI;
     public EnumMap<ViewSeekerBlockEntity.LinkSlot, PsuedoKeyboardEntry> psuedoEntries = new EnumMap<>(ViewSeekerBlockEntity.LinkSlot.class);
 
-    //public IconButton confirmationWidget;
-    //public ConfirmationWidgetBase cancelEntryWidget;
     private EditBox deadzoneBox;
 
     public ViewSeekerScreen(ViewSeekerMenuCommon menu, Inventory playerInventory, Component title) {
@@ -46,26 +38,12 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
     @Override
     public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
         super.render(guiGraphics, mouseX, mouseY, partialTicks);
-        //this.confirmationWidget.render(guiGraphics, mouseX, mouseY, partialTicks);
-        //this.cancelEntryWidget.render(guiGraphics, mouseX, mouseY, partialTicks);
         this.deadzoneBox.render(guiGraphics, mouseX, mouseY, partialTicks);
     }
 
     @Override
     public void init() {
         super.init();
-        /*
-        this.cancelEntryWidget = new ConfirmationWidgetBase(0, 0, AllIcons.I_TRASH)
-                .withMessage(SimLang.translate("linked_typewriter.delete.key").component())
-                .withCallback(this::finishWithoutEntry);
-
-        this.confirmationWidget = new IconButton(0, 0, AllIcons.I_CONFIRM).withCallback(() -> {
-            for (PsuedoKeyboardEntry entry : this.psuedoEntries) {
-                entry.finishModifications();
-            }
-        });
-
-         */
 
         this.deadzoneBox = new EditBox(
                 Minecraft.getInstance().font,
@@ -126,7 +104,6 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
             ItemStack first = psuedoEntry.first.getStack();
             ItemStack second = psuedoEntry.second.getStack();
 
-            // Each entry takes 2 slots in the ghost inventory
             menu.ghostInventory.setStackInSlot(slot.ordinal() * 2, first);
             menu.ghostInventory.setStackInSlot(slot.ordinal() * 2 + 1, second);
         }
@@ -139,19 +116,6 @@ public class ViewSeekerScreen extends AbstractSimiContainerScreen<ViewSeekerMenu
     public int getCenterHeight() {
         return this.topPos;
     }
-
-
-    /*
-    public void disable() {
-        final ViewSeekerMenuCommon menu = this.getMenu();
-        this.psuedoEntries.clear();
-
-        menu.slotsActive = false;
-        for (int i = 0; i < this.numEntries * 2; i++) {
-            menu.ghostInventory.setStackInSlot(i, ItemStack.EMPTY);
-        }
-    }
-     */
 
     public class PsuedoKeyboardEntry {
         public final int index;

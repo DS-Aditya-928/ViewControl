@@ -10,14 +10,16 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 
 public record ViewSeekerLinksSyncPacket(BlockPos pos, EnumMap<ViewSeekerBlockEntity.LinkSlot, IntegratedLink> links) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<ViewSeekerLinksSyncPacket> TYPE =
-            new CustomPacketPayload.Type<>(ResourceLocation.tryBuild(ViewControl.MODID, "view_seeker_links_sync"));
+            new CustomPacketPayload.Type<>(Objects.requireNonNull(ResourceLocation.tryBuild(ViewControl.MODID, "view_seeker_links_sync")));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ViewSeekerLinksSyncPacket> STREAM_CODEC = StreamCodec.ofMember(
             ViewSeekerLinksSyncPacket::write, ViewSeekerLinksSyncPacket::new
@@ -48,7 +50,7 @@ public record ViewSeekerLinksSyncPacket(BlockPos pos, EnumMap<ViewSeekerBlockEnt
     }
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
+    public @NotNull Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 
@@ -65,6 +67,7 @@ public record ViewSeekerLinksSyncPacket(BlockPos pos, EnumMap<ViewSeekerBlockEnt
                 be.updateLinks(this.links);
 
                 be.setChanged();
+                assert be.getLevel() != null;
                 be.getLevel().sendBlockUpdated(this.pos, be.getBlockState(), be.getBlockState(), 3);
             }
         });

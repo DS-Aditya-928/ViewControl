@@ -37,6 +37,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -158,7 +159,8 @@ public class ViewSeekerBlockEntity extends SmartBlockEntity implements MenuProvi
                     .normalize()
                     .rotate(new Quaterniond(trueOrientation).invert());
 
-            deltaYaw = Math.toDegrees(Math.atan2(-localLookDir.x, localLookDir.z));
+            final float facingYaw = getBlockState().getValue(HorizontalDirectionalBlock.FACING).toYRot();
+            deltaYaw = Mth.wrapDegrees(Math.toDegrees(Math.atan2(-localLookDir.x, localLookDir.z)) - facingYaw);
             deltaPitch = Math.toDegrees(Math.asin(Mth.clamp(localLookDir.y, -1.0, 1.0)));
             ViewControl.LOGGER.info("{}, {}", deltaYaw, deltaPitch);
 

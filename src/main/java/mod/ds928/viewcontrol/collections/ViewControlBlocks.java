@@ -41,7 +41,7 @@ public class ViewControlBlocks {
                             //.unlockedBy("has_ingredient", RegistrateRecipeProvider.has(SimItems.GYRO_MECHANISM))
                             .save(p)
                     )
-                    .blockstate(BlockStateGen.horizontalAxisBlockProvider(true))
+                    .blockstate(BlockStateGen.horizontalBlockProvider(true))
                     .item()
                     .transform(customItemModel())
                     .register();

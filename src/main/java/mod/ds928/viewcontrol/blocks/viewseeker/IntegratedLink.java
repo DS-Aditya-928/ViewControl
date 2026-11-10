@@ -5,7 +5,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.redstone.link.IRedstoneLinkable;
 import com.simibubi.create.content.redstone.link.RedstoneLinkNetworkHandler;
-import mod.ds928.viewcontrol.ViewControl;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -13,11 +12,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.NotNull;
-
-import java.util.Optional;
 
 public class IntegratedLink implements IRedstoneLinkable {
 
@@ -69,14 +64,6 @@ public class IntegratedLink implements IRedstoneLinkable {
         final RedstoneLinkNetworkHandler.Frequency firstFreq = RedstoneLinkNetworkHandler.Frequency.of(first);
         final RedstoneLinkNetworkHandler.Frequency secondFreq = RedstoneLinkNetworkHandler.Frequency.of(second);
         return new IntegratedLink(firstFreq, secondFreq, linkID);
-    }
-
-    private static Optional<Item> mapItem(final Item item) {
-        return item == Items.AIR ? Optional.empty() : Optional.of(item);
-    }
-
-    private static @NotNull Item mapOptional(final Optional<Item> optional) {
-        return optional.orElse(Items.AIR);
     }
 
     public Couple<RedstoneLinkNetworkHandler.Frequency> getAsCouple() {
